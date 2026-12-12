@@ -6,6 +6,7 @@ import com.library.model.LibraryItem;
 import com.library.model.Magazine;
 import com.library.service.Library;
 
+import java.awt.event.ActionListener;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
@@ -140,6 +141,11 @@ public class MainFrame extends JFrame {
         buttonPanel.add(borrowButton);
         buttonPanel.add(returnButton);
         add(buttonPanel, BorderLayout.SOUTH);
+
+        ActionListener searchAction = e -> performSearch();
+        searchButton.addActionListener(searchAction);
+        searchField.addActionListener(searchAction);
+        clearSearchButton.addActionListener(e -> clearSearch());
     }
 
     private void refreshTable() {
@@ -331,5 +337,17 @@ public class MainFrame extends JFrame {
             genreComboBox.setSelectedIndex(0);
         }
         titleField.requestFocusInWindow();
+    }
+
+    private void performSearch() {
+        String keyword = searchField.getText();
+        List<LibraryItem> results = library.search(keyword);
+        refreshTable(results);
+    }
+
+    private void clearSearch() {
+        searchField.setText("");
+        clearForm();
+        refreshTable();
     }
 }
