@@ -7,16 +7,7 @@ import com.library.model.Magazine;
 import com.library.service.Library;
 
 import java.awt.event.ActionListener;
-import javax.swing.BorderFactory;
-import javax.swing.JButton;
-import javax.swing.JComboBox;
-import javax.swing.JFrame;
-import javax.swing.JLabel;
-import javax.swing.JOptionPane;
-import javax.swing.JPanel;
-import javax.swing.JScrollPane;
-import javax.swing.JTable;
-import javax.swing.JTextField;
+import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableColumn;
 import java.awt.BorderLayout;
@@ -25,6 +16,8 @@ import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.io.File;
+import java.io.IOException;
 import java.util.List;
 
 public class MainFrame extends JFrame {
@@ -157,6 +150,31 @@ public class MainFrame extends JFrame {
                 }
             }
         });
+
+        itemTable.setAutoCreateRowSorter(true);
+
+        initMenuBar();
+    }
+
+    private void initMenuBar() {
+        JMenuBar menuBar = new JMenuBar();
+        JMenu fileMenu = new JMenu("File");
+
+        JMenuItem saveItem = new JMenuItem("Save");
+        JMenuItem loadItem = new JMenuItem("Load");
+        JMenuItem exitItem = new JMenuItem("Exit");
+
+        saveItem.addActionListener(e -> handleSaveFile());
+        loadItem.addActionListener(e -> handleLoadFile());
+        exitItem.addActionListener(e -> dispose());
+
+        fileMenu.add(saveItem);
+        fileMenu.add(loadItem);
+        fileMenu.addSeparator();
+        fileMenu.add(exitItem);
+
+        menuBar.add(fileMenu);
+        setJMenuBar(menuBar);
     }
 
     private void refreshTable() {
@@ -456,5 +474,53 @@ public class MainFrame extends JFrame {
                 "Item Details",
                 JOptionPane.INFORMATION_MESSAGE
         );
+    }
+
+    private void handleSaveFile() {
+        JFileChooser fileChooser = new JFileChooser();
+        fileChooser.setDialogTitle("Save Library");
+
+        int result = fileChooser.showSaveDialog(this);
+        if (result != JFileChooser.APPROVE_OPTION) {
+            return;
+        }
+
+        File file = fileChooser.getSelectedFile();
+        try {
+            library.saveToFile(file);
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Library saved successfully.",
+                    "Save Complete",
+                    JOptionPane.INFORMATION_MESSAGE
+            );
+        } catch (IOException | SecurityException ex) {
+            showError("Could not save file: " + ex.getMessage(), null);
+        }
+    }
+
+    private void handleLoadFile() {
+        JFileChooser fileChooser = new JFileChooser();
+        fileChooser.setDialogTitle("Load Library");
+
+        int result = fileChooser.showOpenDialog(this);
+        if (result != JFileChooser.APPROVE_OPTION) {
+            return;
+        }
+
+        File file = fileChooser.getSelectedFile();
+        try {
+            library.loadFromFile(file);
+            refreshTable();
+            clearForm();
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Library loaded successfully.",
+                    "Load Complete",
+                    JOptionPane.INFORMATION_MESSAGE
+            );
+        } catch (IOException | IllegalArgumentException | SecurityException ex) {
+            showError("Could not load file: " + ex.getMessage(), null);
+        }
     }
 }
