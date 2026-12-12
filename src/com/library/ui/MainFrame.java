@@ -6,16 +6,7 @@ import com.library.model.Borrowable;
 import com.library.model.LibraryItem;
 import com.library.model.Magazine;
 import java.util.List;
-
-import javax.swing.BorderFactory;
-import javax.swing.JButton;
-import javax.swing.JComboBox;
-import javax.swing.JFrame;
-import javax.swing.JLabel;
-import javax.swing.JPanel;
-import javax.swing.JScrollPane;
-import javax.swing.JTable;
-import javax.swing.JTextField;
+import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableColumn;
 import java.awt.BorderLayout;
@@ -124,6 +115,8 @@ public class MainFrame extends JFrame {
         buttonPanel.add(borrowButton);
         buttonPanel.add(returnButton);
         add(buttonPanel, BorderLayout.SOUTH);
+
+        addButton.addActionListener(e -> addBook());
     }
 
     private void refreshTable() {
@@ -160,5 +153,64 @@ public class MainFrame extends JFrame {
                     status
             });
         }
+    }
+
+    private void addBook() {
+        String title = titleField.getText().trim();
+        String author = authorField.getText().trim();
+        String yearText = yearField.getText().trim();
+        String genre = (String) genreComboBox.getSelectedItem();
+
+        if (title.isEmpty()) {
+            showError("Title cannot be empty.", titleField);
+            return;
+        }
+
+        if (author.isEmpty()) {
+            showError("Author cannot be empty.", authorField);
+            return;
+        }
+
+        int year;
+        try {
+            year = Integer.parseInt(yearText);
+        } catch (NumberFormatException ex) {
+            showError("Year must be a valid whole number (e.g., 2024).", yearField);
+            return;
+        }
+
+        try {
+            Book book = new Book(library.nextId(), year, title, author, genre);
+            library.add(book);
+            refreshTable();
+            clearForm();
+        } catch (IllegalArgumentException ex) {
+            if (ex.getMessage() != null && ex.getMessage().toLowerCase().contains("year")) {
+                showError(ex.getMessage(), yearField);
+            } else if (ex.getMessage() != null && ex.getMessage().toLowerCase().contains("author")) {
+                showError(ex.getMessage(), authorField);
+            } else if (ex.getMessage() != null && ex.getMessage().toLowerCase().contains("title")) {
+                showError(ex.getMessage(), titleField);
+            } else {
+                showError(ex.getMessage(), titleField);
+            }
+        }
+    }
+
+    private void showError(String message, java.awt.Component focusTarget) {
+        JOptionPane.showMessageDialog(this, message, "Input Error", JOptionPane.ERROR_MESSAGE);
+        if (focusTarget != null) {
+            focusTarget.requestFocusInWindow();
+        }
+    }
+
+    private void clearForm() {
+        titleField.setText("");
+        authorField.setText("");
+        yearField.setText("");
+        if (genreComboBox.getItemCount() > 0) {
+            genreComboBox.setSelectedIndex(0);
+        }
+        titleField.requestFocusInWindow();
     }
 }
