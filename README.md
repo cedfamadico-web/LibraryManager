@@ -21,6 +21,8 @@ A Java Swing desktop application for managing a personal collection of books and
 | **Save / Load** | Persist the library to a file and reload it. Includes error handling for missing or malformed files. |
 | **Menu bar** | **File > Save, Load, Exit**. |
 
+Magazines are loaded from save files and are read-only in the GUI (reference items).
+
 ### Input validation
 
 - Title and author cannot be empty.
@@ -78,7 +80,7 @@ The GUI never keeps its own copy of the data. It calls `Library` and displays wh
 | **Inheritance** | `Book` and `Magazine` extend `LibraryItem`. |
 | **Encapsulation** | All fields are private, and setters reject invalid values. |
 | **Polymorphism** | `getDetails()` is called through a `LibraryItem` reference on double-click. |
-| **Interface** | `Borrowable` defines borrowing behavior and is implemented by `<classes>`. |
+| **Interface** | `Borrowable` defines borrowing behavior and is implemented by Book. |
 
 ## Reflection
 
