@@ -1,17 +1,28 @@
 package com.library.ui;
 
-import com.library.service.Library;
 import com.library.model.Book;
 import com.library.model.Borrowable;
 import com.library.model.LibraryItem;
 import com.library.model.Magazine;
-import java.util.List;
-import javax.swing.*;
+import com.library.service.Library;
+
+import javax.swing.BorderFactory;
+import javax.swing.JButton;
+import javax.swing.JComboBox;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTable;
+import javax.swing.JTextField;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableColumn;
 import java.awt.BorderLayout;
+import java.awt.Component;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
+import java.util.List;
 
 public class MainFrame extends JFrame {
     private final Library library = new Library();
@@ -42,9 +53,11 @@ public class MainFrame extends JFrame {
         setLayout(new BorderLayout(10, 10));
 
         initComponents();
+        refreshTable();
     }
 
     private void initComponents() {
+        // NORTH: Nested container with form panel on top and search bar below
         JPanel northContainer = new JPanel(new BorderLayout(0, 8));
         northContainer.setBorder(BorderFactory.createEmptyBorder(10, 10, 0, 10));
 
@@ -86,6 +99,7 @@ public class MainFrame extends JFrame {
         northContainer.add(searchPanel, BorderLayout.SOUTH);
         add(northContainer, BorderLayout.NORTH);
 
+        // CENTER: Non-editable JTable inside a JScrollPane with a hidden ID column
         String[] columns = {"ID", "Title", "Author", "Year", "Genre", "Status"};
         tableModel = new DefaultTableModel(columns, 0) {
             @Override
@@ -98,10 +112,17 @@ public class MainFrame extends JFrame {
         TableColumn idColumn = itemTable.getColumnModel().getColumn(0);
         itemTable.getColumnModel().removeColumn(idColumn);
 
+        itemTable.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) {
+                populateFormFromSelection();
+            }
+        });
+
         JScrollPane scrollPane = new JScrollPane(itemTable);
         scrollPane.setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 10));
         add(scrollPane, BorderLayout.CENTER);
 
+        // SOUTH: Action buttons
         JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 10));
         addButton = new JButton("Add");
         editButton = new JButton("Edit");
@@ -109,21 +130,23 @@ public class MainFrame extends JFrame {
         borrowButton = new JButton("Borrow");
         returnButton = new JButton("Return");
 
+        addButton.addActionListener(e -> addBook());
+        editButton.addActionListener(e -> editBook());
+        deleteButton.addActionListener(e -> deleteBook());
+
         buttonPanel.add(addButton);
         buttonPanel.add(editButton);
         buttonPanel.add(deleteButton);
         buttonPanel.add(borrowButton);
         buttonPanel.add(returnButton);
         add(buttonPanel, BorderLayout.SOUTH);
-
-        addButton.addActionListener(e -> addBook());
     }
 
     private void refreshTable() {
         refreshTable(library.getAll());
     }
 
-    public void refreshTable(List<LibraryItem> items) {
+    private void refreshTable(List<LibraryItem> items) {
         tableModel.setRowCount(0);
 
         for (LibraryItem item : items) {
@@ -155,7 +178,42 @@ public class MainFrame extends JFrame {
         }
     }
 
-    private void addBook() {
+    private LibraryItem getSelectedItem() {
+        int selectedViewRow = itemTable.getSelectedRow();
+        if (selectedViewRow == -1) {
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Please select a book first.",
+                    "No Selection",
+                    JOptionPane.INFORMATION_MESSAGE
+            );
+            return null;
+        }
+
+        int modelRow = itemTable.convertRowIndexToModel(selectedViewRow);
+        int id = (int) tableModel.getValueAt(modelRow, 0);
+        return library.findById(id);
+    }
+
+    private void populateFormFromSelection() {
+        int selectedViewRow = itemTable.getSelectedRow();
+        if (selectedViewRow == -1) {
+            return;
+        }
+
+        int modelRow = itemTable.convertRowIndexToModel(selectedViewRow);
+        int id = (int) tableModel.getValueAt(modelRow, 0);
+        LibraryItem item = library.findById(id);
+
+        if (item instanceof Book book) {
+            titleField.setText(book.getTitle());
+            authorField.setText(book.getAuthor());
+            yearField.setText(String.valueOf(book.getYear()));
+            genreComboBox.setSelectedItem(book.getGenre());
+        }
+    }
+
+    private Book buildValidatedBook(int id) {
         String title = titleField.getText().trim();
         String author = authorField.getText().trim();
         String yearText = yearField.getText().trim();
@@ -163,12 +221,12 @@ public class MainFrame extends JFrame {
 
         if (title.isEmpty()) {
             showError("Title cannot be empty.", titleField);
-            return;
+            return null;
         }
 
         if (author.isEmpty()) {
             showError("Author cannot be empty.", authorField);
-            return;
+            return null;
         }
 
         int year;
@@ -176,28 +234,89 @@ public class MainFrame extends JFrame {
             year = Integer.parseInt(yearText);
         } catch (NumberFormatException ex) {
             showError("Year must be a valid whole number (e.g., 2024).", yearField);
-            return;
+            return null;
         }
 
         try {
-            Book book = new Book(library.nextId(), year, title, author, genre);
-            library.add(book);
-            refreshTable();
-            clearForm();
+            return new Book(id, year, title, author, genre);
         } catch (IllegalArgumentException ex) {
-            if (ex.getMessage() != null && ex.getMessage().toLowerCase().contains("year")) {
-                showError(ex.getMessage(), yearField);
-            } else if (ex.getMessage() != null && ex.getMessage().toLowerCase().contains("author")) {
-                showError(ex.getMessage(), authorField);
-            } else if (ex.getMessage() != null && ex.getMessage().toLowerCase().contains("title")) {
-                showError(ex.getMessage(), titleField);
+            String msg = ex.getMessage() != null ? ex.getMessage() : "Invalid book details.";
+            String lower = msg.toLowerCase();
+            if (lower.contains("year")) {
+                showError(msg, yearField);
+            } else if (lower.contains("author")) {
+                showError(msg, authorField);
             } else {
-                showError(ex.getMessage(), titleField);
+                showError(msg, titleField);
             }
+            return null;
         }
     }
 
-    private void showError(String message, java.awt.Component focusTarget) {
+    private void addBook() {
+        Book book = buildValidatedBook(library.nextId());
+        if (book == null) {
+            return;
+        }
+
+        library.add(book);
+        refreshTable();
+        clearForm();
+    }
+
+    private void editBook() {
+        LibraryItem selected = getSelectedItem();
+        if (selected == null) {
+            return;
+        }
+
+        if (!(selected instanceof Book book)) {
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Magazines cannot be edited using the book form.",
+                    "Unsupported Action",
+                    JOptionPane.INFORMATION_MESSAGE
+            );
+            return;
+        }
+
+        Book validatedBook = buildValidatedBook(book.getId());
+        if (validatedBook == null) {
+            return;
+        }
+
+        book.setTitle(validatedBook.getTitle());
+        book.setAuthor(validatedBook.getAuthor());
+        book.setYear(validatedBook.getYear());
+        book.setGenre(validatedBook.getGenre());
+
+        refreshTable();
+    }
+
+    private void deleteBook() {
+        LibraryItem selected = getSelectedItem();
+        if (selected == null) {
+            return;
+        }
+
+        int choice = JOptionPane.showConfirmDialog(
+                this,
+                "Delete \"" + selected.getTitle() + "\"?",
+                "Confirm Delete",
+                JOptionPane.YES_NO_OPTION,
+                JOptionPane.WARNING_MESSAGE
+        );
+
+        if (choice != JOptionPane.YES_OPTION) {
+            return;
+        }
+
+        library.removeById(selected.getId());
+        refreshTable();
+        clearForm();
+    }
+
+    private void showError(String message, Component focusTarget) {
         JOptionPane.showMessageDialog(this, message, "Input Error", JOptionPane.ERROR_MESSAGE);
         if (focusTarget != null) {
             focusTarget.requestFocusInWindow();
