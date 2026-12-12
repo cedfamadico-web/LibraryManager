@@ -23,6 +23,8 @@ import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.util.List;
 
 public class MainFrame extends JFrame {
@@ -58,7 +60,6 @@ public class MainFrame extends JFrame {
     }
 
     private void initComponents() {
-        // NORTH: Nested container with form panel on top and search bar below
         JPanel northContainer = new JPanel(new BorderLayout(0, 8));
         northContainer.setBorder(BorderFactory.createEmptyBorder(10, 10, 0, 10));
 
@@ -100,7 +101,6 @@ public class MainFrame extends JFrame {
         northContainer.add(searchPanel, BorderLayout.SOUTH);
         add(northContainer, BorderLayout.NORTH);
 
-        // CENTER: Non-editable JTable inside a JScrollPane with a hidden ID column
         String[] columns = {"ID", "Title", "Author", "Year", "Genre", "Status"};
         tableModel = new DefaultTableModel(columns, 0) {
             @Override
@@ -123,7 +123,6 @@ public class MainFrame extends JFrame {
         scrollPane.setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 10));
         add(scrollPane, BorderLayout.CENTER);
 
-        // SOUTH: Action buttons
         JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 10));
         addButton = new JButton("Add");
         editButton = new JButton("Edit");
@@ -146,6 +145,18 @@ public class MainFrame extends JFrame {
         searchButton.addActionListener(searchAction);
         searchField.addActionListener(searchAction);
         clearSearchButton.addActionListener(e -> clearSearch());
+
+        borrowButton.addActionListener(e -> borrowItem());
+        returnButton.addActionListener(e -> returnItem());
+
+        itemTable.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (e.getClickCount() == 2) {
+                    showSelectedItemDetails(e);
+                }
+            }
+        });
     }
 
     private void refreshTable() {
@@ -349,5 +360,101 @@ public class MainFrame extends JFrame {
         searchField.setText("");
         clearForm();
         refreshTable();
+    }
+
+    private void borrowItem() {
+        LibraryItem selected = getSelectedItem();
+        if (selected == null) {
+            return;
+        }
+
+        if (!(selected instanceof Borrowable borrowable)) {
+            JOptionPane.showMessageDialog(
+                    this,
+                    "This item cannot be borrowed.",
+                    "Not Borrowable",
+                    JOptionPane.INFORMATION_MESSAGE
+            );
+            return;
+        }
+
+        if (borrowable.isBorrowed()) {
+            JOptionPane.showMessageDialog(
+                    this,
+                    "\"" + selected.getTitle() + "\" is already borrowed.",
+                    "Already Borrowed",
+                    JOptionPane.INFORMATION_MESSAGE
+            );
+            return;
+        }
+
+        String borrower = JOptionPane.showInputDialog(
+                this,
+                "Enter borrower's name:",
+                "Borrow Item",
+                JOptionPane.QUESTION_MESSAGE
+        );
+
+        if (borrower == null) {
+            return;
+        }
+
+        try {
+            borrowable.borrow(borrower);
+            refreshTable();
+        } catch (IllegalArgumentException ex) {
+            showError(ex.getMessage(), null);
+        }
+    }
+
+    private void returnItem() {
+        LibraryItem selected = getSelectedItem();
+        if (selected == null) {
+            return;
+        }
+
+        if (!(selected instanceof Borrowable borrowable)) {
+            JOptionPane.showMessageDialog(
+                    this,
+                    "This item cannot be returned.",
+                    "Not Borrowable",
+                    JOptionPane.INFORMATION_MESSAGE
+            );
+            return;
+        }
+
+        if (!borrowable.isBorrowed()) {
+            JOptionPane.showMessageDialog(
+                    this,
+                    "\"" + selected.getTitle() + "\" is not currently borrowed.",
+                    "Not Borrowed",
+                    JOptionPane.INFORMATION_MESSAGE
+            );
+            return;
+        }
+
+        borrowable.returnItem();
+        refreshTable();
+    }
+
+    private void showSelectedItemDetails(MouseEvent e) {
+        int viewRow = itemTable.rowAtPoint(e.getPoint());
+        if (viewRow == -1) {
+            return;
+        }
+
+        int modelRow = itemTable.convertRowIndexToModel(viewRow);
+        int id = (int) tableModel.getValueAt(modelRow, 0);
+        LibraryItem item = library.findById(id);
+        if (item == null) {
+            return;
+        }
+
+        JOptionPane.showMessageDialog(
+                this,
+                item.getDetails(),
+                "Item Details",
+                JOptionPane.INFORMATION_MESSAGE
+        );
     }
 }
