@@ -1,6 +1,11 @@
 package com.library.ui;
 
 import com.library.service.Library;
+import com.library.model.Book;
+import com.library.model.Borrowable;
+import com.library.model.LibraryItem;
+import com.library.model.Magazine;
+import java.util.List;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -119,5 +124,41 @@ public class MainFrame extends JFrame {
         buttonPanel.add(borrowButton);
         buttonPanel.add(returnButton);
         add(buttonPanel, BorderLayout.SOUTH);
+    }
+
+    private void refreshTable() {
+        refreshTable(library.getAll());
+    }
+
+    public void refreshTable(List<LibraryItem> items) {
+        tableModel.setRowCount(0);
+
+        for (LibraryItem item : items) {
+            String author = "—";
+            String genre = "—";
+
+            if (item instanceof Book book) {
+                author = book.getAuthor();
+                genre = book.getGenre();
+            } else if (item instanceof Magazine magazine) {
+                genre = "Magazine (#" + magazine.getIssueNumber() + ")";
+            }
+
+            String status;
+            if (item instanceof Borrowable borrowable) {
+                status = borrowable.isBorrowed() ? "Borrowed" : "Available";
+            } else {
+                status = "Reference";
+            }
+
+            tableModel.addRow(new Object[]{
+                    item.getId(),
+                    item.getTitle(),
+                    author,
+                    item.getYear(),
+                    genre,
+                    status
+            });
+        }
     }
 }
